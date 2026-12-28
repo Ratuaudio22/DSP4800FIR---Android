@@ -142,19 +142,55 @@ class MainActivity : Activity() {
     }
 
     private fun showDevice(device: UsbDevice) {
-        statusText.text = "DSP4800FIR terdeteksi"
+   
+private fun showDevice(device: UsbDevice) {
+    val info = StringBuilder()
 
-        detailText.text = """
-            Nama: ${device.deviceName}
-            VID: %04X
-            PID: %04X
-            Interface: ${device.interfaceCount}
+    info.append("DSP4800FIR TERDETEKSI\n\n")
+    info.append("Nama: ${device.deviceName}\n")
+    info.append("VID: %04X\n".format(device.vendorId))
+    info.append("PID: %04X\n".format(device.productId))
+    info.append("Jumlah Interface: ${device.interfaceCount}\n")
+    info.append("Izin USB: ${usbManager.hasPermission(device)}\n\n")
 
-            Izin USB: ${usbManager.hasPermission(device)}
+    for (i in 0 until device.interfaceCount) {
+        val usbInterface = device.getInterface(i)
 
-            Tahap 1: Deteksi USB.
-            Protokol kontrol DSP belum diaktifkan.
-        """.trimIndent().format(device.vendorId, device.productId)
+        info.append("INTERFACE $i\n")
+        info.append("Class: ${usbInterface.interfaceClass}\n")
+        info.append("Subclass: ${usbInterface.interfaceSubclass}\n")
+        info.append("Protocol: ${usbInterface.interfaceProtocol}\n")
+        info.append("Jumlah Endpoint: ${usbInterface.endpointCount}\n\n")
+
+        for (j in 0 until usbInterface.endpointCount) {
+            val endpoint = usbInterface.getEndpoint(j)
+
+            val arah = if (
+                endpoint.direction == UsbConstants.USB_DIR_IN
+            ) "IN" else "OUT"
+
+            val jenis = when (endpoint.type) {
+                UsbConstants.USB_ENDPOINT_XFER_CONTROL -> "CONTROL"
+                UsbConstants.USB_ENDPOINT_XFER_ISOC -> "ISOCHRONOUS"
+                UsbConstants.USB_ENDPOINT_XFER_BULK -> "BULK"
+                UsbConstants.USB_ENDPOINT_XFER_INT -> "INTERRUPT"
+                else -> "UNKNOWN"
+            }
+
+            info.append("Endpoint ${j + 1}\n")
+            info.append("Alamat: 0x%02X\n".format(endpoint.address))
+            info.append("Arah: $arah\n")
+            info.append("Jenis: $jenis\n")
+            info.append("Max Packet: ${endpoint.maxPacketSize}\n\n")
+        }
+    }
+
+    info.append("Tahap 2: Pemeriksaan endpoint USB.\n")
+    info.append("Belum mengirim perintah DSP.")
+
+    detailText.text = info.toString()
+}
+ 
     }
 
     override fun onDestroy() {
