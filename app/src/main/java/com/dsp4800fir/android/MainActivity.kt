@@ -1,4 +1,4 @@
-
+import android.hardware.usb.UsbConstants
 package com.dsp4800fir.android
 
 import android.app.Activity
