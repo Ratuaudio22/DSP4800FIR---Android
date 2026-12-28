@@ -139,10 +139,7 @@ class MainActivity : Activity() {
             usbManager.requestPermission(target, pending)
             statusText.text = "Meminta izin USB..."
         }
-    }
-
-    private fun showDevice(device: UsbDevice) {
-   
+    }   
 private fun showDevice(device: UsbDevice) {
     val info = StringBuilder()
 
@@ -191,7 +188,6 @@ private fun showDevice(device: UsbDevice) {
     detailText.text = info.toString()
 }
  
-    }
 
     override fun onDestroy() {
         super.onDestroy()
