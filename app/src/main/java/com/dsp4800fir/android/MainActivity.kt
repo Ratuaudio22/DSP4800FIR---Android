@@ -247,16 +247,51 @@ private fun showDevice(device: UsbDevice) {
                     return@Thread
                 }
 
-                val buffer = ByteArray(inputEndpoint.maxPacketSize)
-                val count = connection.bulkTransfer(inputEndpoint, buffer, buffer.size, 1500)
-                runOnUiThread {
-                    if (count > 0) {
-                        val hex = buffer.take(count).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
-                        statusText.text = "Pembacaan USB berhasil: $count byte"
-                        detailText.append("\\n\\nHASIL UJI BACA (IN):\\n$hex")
-                    } else {
-                        statusText.text = "Belum ada data masuk (timeout). Endpoint terdeteksi; belum mengirim perintah."
+                if (Build.VERSION.SDK_INT < 26) {
+                    runOnUiThread {
+                        statusText.text = "Uji UsbRequest berbatas waktu memerlukan Android 8.0 atau lebih baru."
                     }
+                    return@Thread
+                }
+
+                val request = UsbRequest()
+                val packet = java.nio.ByteBuffer.allocateDirect(inputEndpoint.maxPacketSize)
+                try {
+                    if (!request.initialize(connection, inputEndpoint)) {
+                        runOnUiThread { statusText.text = "Gagal menyiapkan permintaan baca USB" }
+                        return@Thread
+                    }
+
+                    val queued = request.queue(packet, packet.capacity())
+                    if (!queued) {
+                        runOnUiThread { statusText.text = "Gagal memasukkan permintaan baca USB" }
+                        return@Thread
+                    }
+
+                    val completed = connection.requestWait(1500)
+                    if (completed === request) {
+                        packet.flip()
+                        val bytes = ByteArray(packet.remaining())
+                        packet.get(bytes)
+                        if (bytes.isNotEmpty()) {
+                            val hex = bytes.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                            runOnUiThread {
+                                statusText.text = "Pembacaan USB berhasil: ${bytes.size} byte"
+                                detailText.append("\\n\\nHASIL UJI BACA HID (IN):\\n$hex")
+                            }
+                        } else {
+                            runOnUiThread {
+                                statusText.text = "Respons USB kosong. Endpoint terdeteksi; belum mengirim perintah."
+                            }
+                        }
+                    } else {
+                        runOnUiThread {
+                            statusText.text = "Timeout baca HID. Endpoint terdeteksi; belum mengirim perintah."
+                        }
+                    }
+                } finally {
+                    request.cancel()
+                    request.close()
                 }
             } catch (e: Exception) {
                 runOnUiThread { statusText.text = "Uji baca gagal: ${e.message ?: "kesalahan USB"}" }
