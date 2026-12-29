@@ -294,7 +294,12 @@ private fun showDevice(device: UsbDevice) {
                     request.close()
                 }
             } catch (e: Exception) {
-                runOnUiThread { statusText.text = "Uji baca gagal: ${e.message ?: "kesalahan USB"}" }
+                val errorDetail = e.message?.takeIf { it.isNotBlank() }
+                    ?: e.javaClass.simpleName
+                runOnUiThread {
+                    statusText.text = "Uji baca gagal: $errorDetail"
+                    detailText.append("\n\nDETAIL ERROR USB:\n${e.javaClass.name}\n${e.toString()}")
+                }
             } finally {
                 if (claimed) connection.releaseInterface(usbInterface)
                 connection.close()
