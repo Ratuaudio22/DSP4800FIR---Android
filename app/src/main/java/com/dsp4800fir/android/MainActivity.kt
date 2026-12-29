@@ -84,6 +84,12 @@ class MainActivity : Activity() {
         }
         page.addView(scan)
 
+        val readTest = Button(this).apply {
+            text = "UJI BACA USB (TANPA MENGIRIM DATA)"
+            setOnClickListener { testReadOnly() }
+        }
+        page.addView(readTest)
+
         detailText = TextView(this).apply {
             textSize = 14f
             setTextColor(0xFFE4EDF5.toInt())
@@ -189,6 +195,77 @@ private fun showDevice(device: UsbDevice) {
     detailText.text = info.toString()
 }
  
+
+    private fun testReadOnly() {
+        val device = usbManager.deviceList.values.firstOrNull {
+            it.vendorId == 0x0483 && it.productId == 0x5750
+        }
+
+        if (device == null) {
+            statusText.text = "DSP4800FIR tidak terdeteksi"
+            return
+        }
+        if (!usbManager.hasPermission(device)) {
+            statusText.text = "Izin USB belum tersedia. Tekan Pindai perangkat USB."
+            return
+        }
+
+        val usbInterface = (0 until device.interfaceCount)
+            .map { device.getInterface(it) }
+            .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_HID }
+
+        if (usbInterface == null) {
+            statusText.text = "Interface HID tidak ditemukan"
+            return
+        }
+
+        val inputEndpoint = (0 until usbInterface.endpointCount)
+            .map { usbInterface.getEndpoint(it) }
+            .firstOrNull {
+                it.direction == UsbConstants.USB_DIR_IN &&
+                    it.type == UsbConstants.USB_ENDPOINT_XFER_INT
+            }
+
+        if (inputEndpoint == null) {
+            statusText.text = "Endpoint Interrupt IN tidak ditemukan"
+            return
+        }
+
+        statusText.text = "Menguji pembacaan USB saja..."
+        Thread {
+            val connection = usbManager.openDevice(device)
+            if (connection == null) {
+                runOnUiThread { statusText.text = "Gagal membuka koneksi USB" }
+                return@Thread
+            }
+
+            var claimed = false
+            try {
+                claimed = connection.claimInterface(usbInterface, true)
+                if (!claimed) {
+                    runOnUiThread { statusText.text = "Gagal membuka interface HID" }
+                    return@Thread
+                }
+
+                val buffer = ByteArray(inputEndpoint.maxPacketSize)
+                val count = connection.bulkTransfer(inputEndpoint, buffer, buffer.size, 1500)
+                runOnUiThread {
+                    if (count > 0) {
+                        val hex = buffer.take(count).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                        statusText.text = "Pembacaan USB berhasil: $count byte"
+                        detailText.append("\\n\\nHASIL UJI BACA (IN):\\n$hex")
+                    } else {
+                        statusText.text = "Belum ada data masuk (timeout). Endpoint terdeteksi; belum mengirim perintah."
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { statusText.text = "Uji baca gagal: ${e.message ?: "kesalahan USB"}" }
+            } finally {
+                if (claimed) connection.releaseInterface(usbInterface)
+                connection.close()
+            }
+        }.start()
+    }
 
     override fun onDestroy() {
         super.onDestroy()
