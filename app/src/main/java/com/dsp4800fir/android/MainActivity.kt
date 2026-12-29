@@ -1,5 +1,6 @@
-import android.hardware.usb.UsbConstants
 package com.dsp4800fir.android
+
+import android.hardware.usb.UsbConstants
 
 import android.app.Activity
 import android.app.PendingIntent
